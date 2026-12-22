@@ -17,3 +17,6 @@ const custom = { data: { title: "Coast & sea" } };
 const preview = renderToStaticMarkup(createElement(WidgetComponent, { contract: custom }));
 assert.match(preview, /Coast &amp; sea/);
 assert.ok(!preview.includes(contract.data.description));
+assert.throws(() => renderToStaticMarkup(createElement(WidgetComponent, {
+    contract: { data: { title: "  " } },
+})), /title/);

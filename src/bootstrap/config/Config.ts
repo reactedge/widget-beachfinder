@@ -2,12 +2,15 @@ import type { WidgetActivity } from "@reactedge/framework/activity";
 import { parseConfig, type SchemaWidgetConfig } from "./ConfigSchema.ts";
 import { parseRuntimeConfig, type SchemaRuntimeConfig } from "./ConfigSchemaRuntime.ts";
 
-export interface WidgetConfig {
-    readonly data: SchemaWidgetConfig["data"];
-    readonly integrations: SchemaRuntimeConfig["integrations"];
-}
+export type PreviewWidgetConfig = Readonly<SchemaWidgetConfig & { integrations?: never }>;
+export type ResolvedWidgetConfig = Readonly<SchemaWidgetConfig & SchemaRuntimeConfig>;
+export type WidgetConfig = ResolvedWidgetConfig;
 
 export const WIDGET_ID = "beachfinder";
+
+export function readPreviewConfig(contract: unknown): PreviewWidgetConfig {
+    return Object.freeze(parseConfig(contract));
+}
 
 export function readWidgetConfig(
     contract: unknown,
@@ -15,14 +18,15 @@ export function readWidgetConfig(
     activity?: WidgetActivity
 ): WidgetConfig {
     try {
-        const config = resolveConfig(parseConfig(contract), parseRuntimeConfig(runtime));
-        activity?.log("bootstrap", "Config resolved", config);
-        return Object.freeze(config);
+        const widget = parseConfig(contract);
+        const config = resolveConfig(widget, parseRuntimeConfig(runtime));
+        activity?.log("bootstrap", "Config resolved", widget);
+        return config;
     } catch (error) {
         activity?.log(
             "bootstrap",
             "Invalid widget contract or runtime configuration",
-            error instanceof Error ? error.message : error,
+            undefined,
             "error"
         );
         throw error;
@@ -33,5 +37,5 @@ export function resolveConfig(
     widget: SchemaWidgetConfig,
     runtime: SchemaRuntimeConfig
 ): WidgetConfig {
-    return { data: widget.data, integrations: runtime.integrations };
+    return Object.freeze({ ...widget, integrations: runtime.integrations });
 }

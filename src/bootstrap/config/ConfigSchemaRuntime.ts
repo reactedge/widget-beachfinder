@@ -2,9 +2,9 @@ import { z } from "zod";
 
 export const SchemaRuntimeConfig = z.object({
     integrations: z.object({
-        beachfinderApi: z.object({ api: z.string().url() }).strict(),
-    }).passthrough(),
-}).passthrough();
+        beachfinderApi: z.object({ api: z.url({ protocol: /^https?$/ }) }),
+    }),
+});
 
 export type SchemaRuntimeConfig = z.infer<typeof SchemaRuntimeConfig>;
 

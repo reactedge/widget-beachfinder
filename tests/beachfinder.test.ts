@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { readPreviewConfig, readWidgetConfig } from "../src/bootstrap/config/Config.ts";
 import { parseConfig } from "../src/bootstrap/config/ConfigSchema.ts";
 import { parseRuntimeConfig } from "../src/bootstrap/config/ConfigSchemaRuntime.ts";
 import {
@@ -26,6 +27,40 @@ test("public widget and runtime JSON satisfy their schemas", async () => {
 
     assert.equal(parseConfig(contract).data.title, "Find a beach near you");
     assert.equal(parseRuntimeConfig(runtime).integrations.beachfinderApi.api, "http://127.0.0.1:4185");
+});
+
+const publicContract = { data: { title: "  Coast & sea  ", description: "Search nearby beaches." } };
+const beachfinderApi = { api: "https://beaches.example.test/api" };
+const hostRuntime = {
+    integrations: { beachfinderApi, unrelated: {} },
+    context: { store: "other" },
+};
+
+test("preview and browser share a normalised title and only the browser resolves the beach service", () => {
+    const preview = readPreviewConfig(publicContract);
+    const browser = readWidgetConfig(publicContract, hostRuntime);
+    assert.ok(Object.isFrozen(preview) && Object.isFrozen(browser));
+    assert.deepEqual(preview, { data: { title: "Coast & sea", description: publicContract.data.description } });
+    assert.equal("integrations" in preview, false);
+    assert.deepEqual(browser, { ...preview, integrations: { beachfinderApi } });
+});
+
+test("both readers reject invalid titles and runtime values in the public contract", () => {
+    for (const invalid of [{}, { data: { title: "  " } }, { ...publicContract, integrations: { beachfinderApi } }]) {
+        assert.throws(() => readPreviewConfig(invalid));
+        assert.throws(() => readWidgetConfig(invalid, hostRuntime));
+    }
+});
+
+test("the browser requires an HTTP or HTTPS beach service URL", () => {
+    assert.throws(() => readWidgetConfig(publicContract, undefined));
+    assert.throws(() => readWidgetConfig(publicContract, { integrations: {} }), /beachfinderApi/);
+    for (const api of [undefined, "", "/api", "ftp://beaches.example.test"]) {
+        assert.throws(() => readWidgetConfig(publicContract, { integrations: { beachfinderApi: { api } } }), /api/);
+    }
+    const local = { api: "http://127.0.0.1:4185" };
+    const browser = readWidgetConfig(publicContract, { integrations: { beachfinderApi: local } });
+    assert.deepEqual(browser.integrations.beachfinderApi, local);
 });
 
 test("search sends encoded postcode and radius to the configured service", async () => {
